@@ -20,8 +20,11 @@ Live: https://spel.shipholm.dev/femstenar/
 - Ett svep uppåt (var som helst på bordet) kastar en sten. Lufttiden är `1,9 + 0,85 × antal`
   sekunder, så det finns tid att plocka.
 - Varje sten som plockas flyger ner i skålen och räknas högt ("Ett", "Två").
-- När rätt antal är plockat lyser en gul ring runt den fallande stenen; tryck på den för att
-  fånga. Fångas den inte studsar den på bordet och kastet görs om — inget tas bort, inga poäng dras.
+- Den kastade stenen kan alltid fångas med ett tryck (träffytan är generös och räknar med var
+  stenen var nyss). När rätt antal är plockat lyser en gul ring runt den; fångas den då hamnar
+  den också i skålen. Fångas den för tidigt ligger de plockade kvar i skålen, stenen läggs
+  tillbaka på bordet och man kastar igen. Fångas den inte studsar den på bordet och kastet görs
+  om — inget tas bort, inga poäng dras.
 - Tre nivåer ger tre stjärnor, sedan fri lek. Inget förlusttillstånd finns.
 
 ## Testkrok

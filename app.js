@@ -198,12 +198,22 @@ function doTossFrom(s) {
 function tryCatch() {
   const s = G.flyStone;
   if (!s || !s.fly || G.phase !== 'flyg') return false;
+  const fx = s.fly.x, fy = s.fly.y, startY = s.fly.startY;
   if (G.mode !== 'fest' && G.pickedThis < G.need) {
-    s.wob = 1; knuff();
-    if (G.t - G.lastHint > 2) { G.lastHint = G.t; say('Ta stenen som ligger på bordet.'); }
-    return false;
+    // Caught before enough stones were picked: the catch always works (a child
+    // who reaches for the thrown stone must never be refused). The stones already
+    // picked stay in the bowl; the caught stone goes back on the table and the
+    // child throws again for the rest.
+    s.fly = null;
+    G.flyStone = null;
+    s.x = Math.max(LAY.tableL + s.r, Math.min(LAY.tableR - s.r, fx));
+    s.y = startY; s.hx = s.x; s.hy = s.y; s.wob = 1;
+    pling();
+    if (G.pickedThis === 0 && G.t - G.lastHint > 2) { G.lastHint = G.t; say('Ta stenen som ligger på bordet.'); }
+    G.phase = 'klar';
+    G.klarT = 0;
+    return true;
   }
-  const fx = s.fly.x, fy = s.fly.y;
   s.fly = null;
   G.flyStone = null;
   pling();
@@ -290,6 +300,9 @@ function update(dt) {
       f.vy += f.g * dt;
       f.x += f.vx * dt;
       f.y += f.vy * dt;
+      // where it was a moment ago: a child taps where they saw it
+      (f.trail = f.trail || []).push({ x: f.x, y: f.y, t: f.t });
+      while (f.trail.length && f.t - f.trail[0].t > 0.25) f.trail.shift();
       if (f.y >= f.startY && f.vy > 0 && f.t > 0.25) {
         // missad fångst: studsa tillbaka
         s.fly = null; s.x = Math.max(LAY.tableL + s.r, Math.min(LAY.tableR - s.r, f.x));
@@ -585,6 +598,13 @@ function drawSpel() {
       ctx.fill();
     }
     ctx.restore();
+    if (G.mode === 'spel' && G.pickedThis < G.need) {
+      ctx.beginPath();
+      ctx.arc(fl.x, fl.y, f.r * 1.45, 0, 6.283);
+      ctx.strokeStyle = 'rgba(255,248,236,0.55)';
+      ctx.lineWidth = Math.max(3, f.r * 0.10);
+      ctx.stroke();
+    }
     if (G.mode === 'spel' && G.pickedThis >= G.need) {
       const pu = 0.5 + 0.5 * Math.sin(G.t * 8);
       ctx.beginPath();
@@ -732,14 +752,40 @@ function pos(e) {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 function hitSten(p) {
+  // nearest stone on the table (not the flying one)
   let best = null, bd = 1e9;
   G.stones.forEach(s => {
-    if (s.inBowl || s.pick) return;
-    const x = s.fly ? s.fly.x : s.x, y = s.fly ? s.fly.y : s.y;
-    const d = Math.hypot(p.x - x, p.y - y);
+    if (s.inBowl || s.pick || s.fly) return;
+    const d = Math.hypot(p.x - s.x, p.y - s.y);
     if (d < s.r * 2.0 && d < bd) { bd = d; best = s; }
   });
   return best;
+}
+function flyDist(p) {
+  // distance from a tap to the flying stone: its position now, where it was in
+  // the last quarter second and where it is about to be (fingers lag behind)
+  const s = G.flyStone;
+  if (!s || !s.fly) return 1e9;
+  const f = s.fly;
+  let d = Math.hypot(p.x - f.x, p.y - f.y);
+  (f.trail || []).forEach(q => { d = Math.min(d, Math.hypot(p.x - q.x, p.y - q.y)); });
+  d = Math.min(d, Math.hypot(p.x - (f.x + f.vx * 0.08), p.y - (f.y + f.vy * 0.08)));
+  return d;
+}
+function catchRadius() {
+  const s = G.flyStone;
+  return Math.max(80, (s ? s.r : LAY.R) * 2.6);
+}
+function tapInFlight(p) {
+  // returns true if the tap was used
+  const df = flyDist(p);
+  const g = hitSten(p);
+  const dg = g ? Math.hypot(p.x - g.x, p.y - g.y) : 1e9;
+  const wantPick = G.mode !== 'fest' && G.pickedThis < G.need;
+  if (g && wantPick && dg < df) { tapStone(g); return true; }
+  if (df < catchRadius()) { tryCatch(); return true; }
+  if (g) { tapStone(g); return true; }
+  return false;
 }
 
 cv.addEventListener('pointerdown', (e) => {
@@ -761,19 +807,13 @@ cv.addEventListener('pointerdown', (e) => {
       nyRunda(0);
       return;
     }
+    if (G.phase === 'flyg') { tapInFlight(p); return; }
     const s = hitSten(p);
-    if (s && s.fly) tryCatch();
-    else if (s) tapStone(s);
+    if (s) tapStone(s);
     return;
   }
   if (G.phase === 'flyg') {
-    const f = G.flyStone;
-    if (f && f.fly) {
-      const d = Math.hypot(p.x - f.fly.x, p.y - f.fly.y);
-      if (d < Math.max(70, f.r * 2.2)) { tryCatch(); return; }
-    }
-    const s = hitSten(p);
-    if (s) { tapStone(s); return; }
+    tapInFlight(p);
     return;
   }
   if (G.phase === 'redo' || G.phase === 'bom') {
