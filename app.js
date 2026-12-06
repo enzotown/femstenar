@@ -3,6 +3,9 @@
    Ingen förlust: en missad sten studsar tillbaka och kastet görs om. */
 'use strict';
 
+// Skolappar's snippet (kotten.js from skolappar.org) counts rounds for class mode; nothing else is sent.
+const report = (name, value) => window.skolappar?.event(name, value);
+
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 const DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -23,7 +26,8 @@ const G = {
   level: 0, per: 1, phase: 'redo', // redo | flyg | bom | klar
   stones: [], need: 0, pickedThis: 0, slotNext: 0,
   stars: 0, fest: 0, t: 0, idle: 0, bomT: 0, klarT: 0,
-  hintPulse: 0, flyStone: null, confetti: [], caught: 0, lastHint: -99
+  hintPulse: 0, flyStone: null, confetti: [], caught: 0, lastHint: -99,
+  ok: 0, miss: 0      // tosses that worked / needed another throw, for Skolappar's round report
 };
 
 let audioCtx = null;
@@ -116,6 +120,9 @@ function nyRunda(level) {
   G.per = [1, 2, 3][level] || 1;
   G.phase = 'redo'; G.need = 0; G.pickedThis = 0; G.slotNext = 0;
   G.flyStone = null; G.idle = 0; G.bomT = 0; G.klarT = 0; G.levelSagd = false;
+  G.ok = 0; G.miss = 0;
+  report('round_start');
+  report('level', level + 1);
   G.stones = [];
   for (let i = 0; i < 5; i++) {
     const p = stoneSpot(i);
@@ -210,6 +217,8 @@ function tryCatch() {
     s.y = startY; s.hx = s.x; s.hy = s.y; s.wob = 1;
     pling();
     if (G.pickedThis === 0 && G.t - G.lastHint > 2) { G.lastHint = G.t; say('Ta stenen som ligger på bordet.'); }
+    G.miss++;
+    report('hint');
     G.phase = 'klar';
     G.klarT = 0;
     return true;
@@ -226,6 +235,7 @@ function tryCatch() {
     G.stars = Math.min(3, G.stars);
     return true;
   }
+  G.ok++;
   s.inBowl = true;
   s.slot = G.slotNext++;
   s.x = fx; s.y = fy;
@@ -238,6 +248,7 @@ function tryCatch() {
 function levelKlart() {
   G.phase = 'klar';
   G.stars = Math.max(G.stars, G.level + 1);
+  report('round_done', Math.round(100 * G.ok / Math.max(1, G.ok + G.miss)));
   tone(660, 0.16, 0.14); setTimeout(() => tone(880, 0.16, 0.14), 120); setTimeout(() => tone(1320, 0.3, 0.13), 250);
   if (G.level < 2) say('Alla fem i skålen!');
 }
@@ -310,7 +321,7 @@ function update(dt) {
         G.flyStone = null;
         G.phase = 'bom'; G.bomT = 0;
         studs();
-        if (G.mode !== 'fest') say('Nästan! Prova igen.');
+        if (G.mode !== 'fest') { G.miss++; report('hint'); say('Nästan! Prova igen.'); }
       }
     }
   });
