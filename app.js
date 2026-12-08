@@ -163,7 +163,7 @@ function doToss() {
   G.phase = 'flyg';
   G.idle = 0;
   tone(300, 0.22, 0.1, 'triangle', 640);
-  if (G.need === 0) setTimeout(() => { if (G.phase === 'flyg') say('Fånga stenen!'); }, 400);
+  if (G.need === 0 || G.level === 0) setTimeout(() => { if (G.phase === 'flyg') say('Fånga stenen!'); }, 400);
 }
 
 function tapStone(s) {
@@ -206,7 +206,9 @@ function tryCatch() {
   const s = G.flyStone;
   if (!s || !s.fly || G.phase !== 'flyg') return false;
   const fx = s.fly.x, fy = s.fly.y, startY = s.fly.startY;
-  if (G.mode !== 'fest' && G.pickedThis < G.need) {
+  // first step (one stone at a time): a catch always counts, picked or not – the
+  // youngest get going by throwing and catching; picking first is taught from step two
+  if (G.mode !== 'fest' && G.level > 0 && G.pickedThis < G.need) {
     // Caught before enough stones were picked: the catch always works (a child
     // who reaches for the thrown stone must never be refused). The stones already
     // picked stay in the bowl; the caught stone goes back on the table and the
@@ -590,7 +592,7 @@ function drawSpel() {
     const wob = s.wob > 0 ? Math.sin(G.t * 40) * s.wob * 5 : 0;
     // while the stone is in the air and stones are still to be picked, the table stones
     // pulse in the same gold as the catch ring later: first these, then the falling one
-    if (G.mode === 'spel' && G.phase === 'flyg' && !s.pick && G.pickedThis < G.need) {
+    if (G.mode === 'spel' && G.level > 0 && G.phase === 'flyg' && !s.pick && G.pickedThis < G.need) {
       const pu = 0.5 + 0.5 * Math.sin(G.t * 8);
       ctx.beginPath();
       ctx.arc(s.x + wob, s.y, s.r * (1.35 + pu * 0.14), 0, 6.283);
@@ -620,14 +622,14 @@ function drawSpel() {
       ctx.fill();
     }
     ctx.restore();
-    if (G.mode === 'spel' && G.pickedThis < G.need) {
+    if (G.mode === 'spel' && G.level > 0 && G.pickedThis < G.need) {
       ctx.beginPath();
       ctx.arc(fl.x, fl.y, f.r * 1.45, 0, 6.283);
       ctx.strokeStyle = 'rgba(255,248,236,0.55)';
       ctx.lineWidth = Math.max(3, f.r * 0.10);
       ctx.stroke();
     }
-    if (G.mode === 'spel' && G.pickedThis >= G.need) {
+    if (G.mode === 'spel' && (G.level === 0 || G.pickedThis >= G.need)) {
       const pu = 0.5 + 0.5 * Math.sin(G.t * 8);
       ctx.beginPath();
       ctx.arc(fl.x, fl.y, f.r * (1.55 + pu * 0.16), 0, 6.283);
