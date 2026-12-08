@@ -216,7 +216,8 @@ function tryCatch() {
     s.x = Math.max(LAY.tableL + s.r, Math.min(LAY.tableR - s.r, fx));
     s.y = startY; s.hx = s.x; s.hy = s.y; s.wob = 1;
     pling();
-    if (G.pickedThis === 0 && G.t - G.lastHint > 2) { G.lastHint = G.t; say('Ta stenen som ligger på bordet.'); }
+    // say it every time: without it the catch looks like a failure (the stone is back on the table)
+    if (G.t - G.lastHint > 1) { G.lastHint = G.t; say('Ta stenen som ligger på bordet.'); }
     G.miss++;
     report('hint');
     G.phase = 'klar';
@@ -587,6 +588,16 @@ function drawSpel() {
       ctx.fill();
     }
     const wob = s.wob > 0 ? Math.sin(G.t * 40) * s.wob * 5 : 0;
+    // while the stone is in the air and stones are still to be picked, the table stones
+    // pulse in the same gold as the catch ring later: first these, then the falling one
+    if (G.mode === 'spel' && G.phase === 'flyg' && !s.pick && G.pickedThis < G.need) {
+      const pu = 0.5 + 0.5 * Math.sin(G.t * 8);
+      ctx.beginPath();
+      ctx.arc(s.x + wob, s.y, s.r * (1.35 + pu * 0.14), 0, 6.283);
+      ctx.strokeStyle = 'rgba(246,196,69,' + (0.55 + pu * 0.45) + ')';
+      ctx.lineWidth = Math.max(4, s.r * 0.16);
+      ctx.stroke();
+    }
     drawSten(s, s.x + wob, s.y, s.r, s.ang);
   });
   // flygande sten
